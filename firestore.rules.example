@@ -1,0 +1,16 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Strictly locked to ONE secret family vault ID.
+    // Replace REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN with a long random string
+    // before deploying with `firebase deploy`.
+    match /vaults/{vaultId} {
+      allow read, write: if vaultId == "REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN";
+
+      match /transactions/{txId} {
+        allow read, write: if vaultId == "REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN";
+      }
+    }
+  }
+}

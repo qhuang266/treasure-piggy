@@ -32,6 +32,7 @@ import { LevelUpModal } from './components/LevelUpModal';
 import { TransactionList } from './components/TransactionList';
 import { TreasureMapModal } from './components/TreasureMapModal';
 import { SettingsModal } from './components/SettingsModal';
+import { LockedScreen } from './components/LockedScreen';
 
 export function App() {
   const vaultId = useMemo(() => getVaultIdFromUrl(), []);
@@ -41,6 +42,7 @@ export function App() {
     transactions: [],
   });
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [muted, setMuted] = useState(false);
   const [lastWho, setLastWho] = useState<string>(() => {
     try {
@@ -61,10 +63,23 @@ export function App() {
   const [shakeTrigger, setShakeTrigger] = useState(0);
 
   useEffect(() => {
-    const unsub = subscribeVault(vaultId, (data) => {
-      setVault(data);
+    if (!vaultId) {
       setLoading(false);
-    });
+      return;
+    }
+
+    const unsub = subscribeVault(
+      vaultId,
+      (data) => {
+        setAccessDenied(false);
+        setVault(data);
+        setLoading(false);
+      },
+      () => {
+        setAccessDenied(true);
+        setLoading(false);
+      }
+    );
     return unsub;
   }, [vaultId]);
 
@@ -89,6 +104,7 @@ export function App() {
     emoji: string;
     by: string;
   }) => {
+    if (!vaultId) return;
     setLastWho(input.by);
     try {
       localStorage.setItem('treasure_piggy_who', input.by);
@@ -140,6 +156,7 @@ export function App() {
   };
 
   const handleDeleteTransaction = async (id: string) => {
+    if (!vaultId) return;
     const localResult = await deleteVaultTransaction(vaultId, id);
     if (localResult) {
       setVault(localResult);
@@ -147,6 +164,7 @@ export function App() {
   };
 
   const handleSaveSettings = async (updates: Partial<VaultSettings>) => {
+    if (!vaultId) return;
     const localResult = await updateVaultSettings(vaultId, updates);
     if (localResult) {
       setVault(localResult);
@@ -160,6 +178,10 @@ export function App() {
         <p className="font-display text-lg font-bold">Opening Treasure Piggy...</p>
       </div>
     );
+  }
+
+  if (!vaultId || accessDenied) {
+    return <LockedScreen invalidAttempt={Boolean(vaultId && accessDenied)} />;
   }
 
   const { kidName, currency } = vault.settings;

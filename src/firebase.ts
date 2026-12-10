@@ -38,12 +38,13 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   highestLevelReached: 1,
 };
 
-export function getVaultIdFromUrl(): string {
-  if (typeof window === 'undefined') return 'family-main';
+export function getVaultIdFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get('vault')?.trim();
   if (fromUrl) return fromUrl;
-  return 'family-main';
+  if (!isFirebaseConfigured) return 'local-preview';
+  return null;
 }
 
 function localKey(vaultId: string) {
@@ -72,7 +73,8 @@ function writeLocalVault(vaultId: string, data: VaultData) {
 
 export function subscribeVault(
   vaultId: string,
-  onChange: (data: VaultData) => void
+  onChange: (data: VaultData) => void,
+  onError?: (err: unknown) => void
 ): () => void {
   if (!db) {
     // Local preview fallback (works immediately without Firebase keys)
@@ -97,26 +99,38 @@ export function subscribeVault(
   };
 
   const vaultDocRef = doc(db, 'vaults', vaultId);
-  const unsubSettings = onSnapshot(vaultDocRef, (snap) => {
-    if (snap.exists()) {
-      latestSettings = { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<VaultSettings>) };
-    } else {
-      latestSettings = { ...DEFAULT_SETTINGS };
+  const unsubSettings = onSnapshot(
+    vaultDocRef,
+    (snap) => {
+      if (snap.exists()) {
+        latestSettings = { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<VaultSettings>) };
+      } else {
+        latestSettings = { ...DEFAULT_SETTINGS };
+      }
+      emit();
+    },
+    (err) => {
+      onError?.(err);
     }
-    emit();
-  });
+  );
 
   const txQuery = query(
     collection(db, 'vaults', vaultId, 'transactions'),
     orderBy('createdAt', 'desc')
   );
-  const unsubTx = onSnapshot(txQuery, (snap) => {
-    latestTransactions = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<Transaction, 'id'>),
-    }));
-    emit();
-  });
+  const unsubTx = onSnapshot(
+    txQuery,
+    (snap) => {
+      latestTransactions = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Transaction, 'id'>),
+      }));
+      emit();
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
 
   return () => {
     unsubSettings();

@@ -32,15 +32,22 @@ Without a `.env` file, the app runs in **Local Preview Mode** (saving to your br
      ```bash
      cp .env.example .env
      ```
-4. **Build & Deploy!**
+4. **Configure Your Secret Vault Token in `firestore.rules`**
+   - Copy `firestore.rules.example` to `firestore.rules` (which is gitignored so your secret never goes to GitHub):
+     ```bash
+     cp firestore.rules.example firestore.rules
+     ```
+   - Replace `REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN` in `firestore.rules` with a long, hard-to-guess random string (for example from `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`).
+   - Firestore strictly rejects all reads and writes for any other `?vault=...` ID.
+5. **Build & Deploy!**
    ```bash
    npm run build
    npx firebase-tools login
    npx firebase-tools use --add   # select your new Firebase project
    npx firebase-tools deploy
    ```
-5. **Share Your Secret Family URL**
+6. **Share Your Secret Family URL**
    - Firebase will print your live URL, e.g. `https://your-project.web.app`.
-   - Pick any secret vault word for your family, like:
-     `https://your-project.web.app/?vault=super-piggy-2026`
-   - Bookmark it on both parents' phones!
+   - Open the exact URL with your secret vault token:
+     `https://your-project.web.app/?vault=YOUR_SECRET_VAULT_TOKEN`
+   - Bookmark it on both parents' phones! Visiting the root URL without `?vault=...` or with any wrong vault key shows a locked screen.
