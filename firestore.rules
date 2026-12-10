@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Secret-URL family vaults: anyone with the exact vault ID can read/write.
+    // Tip: Use a hard-to-guess URL like https://your-app.web.app/?vault=sunny-dragon-8492
+    match /vaults/{vaultId} {
+      allow read, write: if true;
+
+      match /transactions/{txId} {
+        allow read, write: if true;
+      }
+    }
+  }
+}
