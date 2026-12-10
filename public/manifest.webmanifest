@@ -1,0 +1,21 @@
+{
+  "name": "Piggy Bank",
+  "short_name": "Piggy Bank",
+  "display": "standalone",
+  "background_color": "#fef3c7",
+  "theme_color": "#fef3c7",
+  "icons": [
+    {
+      "src": "/piggy-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/piggy-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
