@@ -83,7 +83,11 @@ export async function signInWithGoogle(): Promise<void> {
   try {
     await signInWithPopup(auth, provider);
   } catch (err: unknown) {
-    if ((err as { code?: string })?.code === 'auth/popup-blocked') {
+    const code = (err as { code?: string })?.code;
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
       await signInWithRedirect(auth, provider);
       return;
     }

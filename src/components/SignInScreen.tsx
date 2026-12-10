@@ -25,14 +25,24 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
       await onSignIn();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
+      const message = (err as { message?: string })?.message;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         // User dismissed the popup cleanly
-      } else if (code === 'auth/operation-not-allowed') {
+      } else if (
+        code === 'auth/operation-not-allowed' ||
+        code === 'auth/configuration-not-found'
+      ) {
         setError(
-          'Google Sign-In needs to be enabled in Firebase Console → Authentication → Sign-in method.'
+          'Google Sign-In is not enabled yet in Firebase Console. Go to Firebase Console → Authentication → Sign-in method → enable Google and click Save.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          `This domain (${window.location.hostname}) is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`
         );
       } else {
-        setError('Could not sign in right now. Please try again.');
+        setError(
+          `Could not sign in (${code || message || 'unknown error'}). Please try again.`
+        );
       }
     } finally {
       setBusy(false);
