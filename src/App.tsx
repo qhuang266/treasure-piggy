@@ -12,9 +12,11 @@ import confetti from 'canvas-confetti';
 import {
   DEFAULT_SETTINGS,
   addVaultTransaction,
+  clearLastUnlockedVaultId,
   deleteVaultTransaction,
   getVaultIdFromUrl,
   isFirebaseConfigured,
+  saveLastUnlockedVaultId,
   subscribeVault,
   updateVaultSettings,
 } from './firebase';
@@ -71,11 +73,15 @@ export function App() {
     const unsub = subscribeVault(
       vaultId,
       (data) => {
+        if (isFirebaseConfigured) {
+          saveLastUnlockedVaultId(vaultId);
+        }
         setAccessDenied(false);
         setVault(data);
         setLoading(false);
       },
       () => {
+        clearLastUnlockedVaultId();
         setAccessDenied(true);
         setLoading(false);
       }

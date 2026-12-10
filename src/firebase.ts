@@ -38,12 +38,36 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   highestLevelReached: 1,
 };
 
+const SAVED_VAULT_KEY = 'treasure_piggy_saved_vault';
+
+export function saveLastUnlockedVaultId(vaultId: string): void {
+  try {
+    localStorage.setItem(SAVED_VAULT_KEY, vaultId);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearLastUnlockedVaultId(): void {
+  try {
+    localStorage.removeItem(SAVED_VAULT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getVaultIdFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get('vault')?.trim();
   if (fromUrl) return fromUrl;
   if (!isFirebaseConfigured) return 'local-preview';
+  try {
+    const saved = localStorage.getItem(SAVED_VAULT_KEY)?.trim();
+    if (saved) return saved;
+  } catch {
+    // ignore storage errors
+  }
   return null;
 }
 
