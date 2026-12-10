@@ -2,14 +2,22 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Strictly locked to ONE secret family vault ID.
-    // Replace REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN with a long random string
-    // before deploying with `firebase deploy`.
+    // Restrict all reads and writes strictly to Mom & Dad's verified Google accounts.
+    // Replace mom@example.com and dad@example.com with your real emails before deploying.
+    function isParent() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          "mom@example.com",
+          "dad@example.com"
+        ];
+    }
+
     match /vaults/{vaultId} {
-      allow read, write: if vaultId == "REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN";
+      allow read, write: if isParent();
 
       match /transactions/{txId} {
-        allow read, write: if vaultId == "REPLACE_WITH_YOUR_SECRET_VAULT_TOKEN";
+        allow read, write: if isParent();
       }
     }
   }

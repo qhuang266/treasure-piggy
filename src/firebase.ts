@@ -1,5 +1,18 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
+  onAuthStateChanged,
+  browserLocalPersistence,
+  setPersistence,
+  type Auth,
+  type User,
+} from 'firebase/auth';
+import {
   getFirestore,
   doc,
   collection,
@@ -9,7 +22,7 @@ import {
   deleteDoc,
   query,
   orderBy,
-  Firestore,
+  type Firestore,
 } from 'firebase/firestore';
 import type { Transaction, VaultData, VaultSettings } from './types';
 
@@ -27,9 +40,61 @@ export const isFirebaseConfigured = Boolean(
 );
 
 let db: Firestore | null = null;
+let auth: Auth | null = null;
+
 if (isFirebaseConfigured) {
   const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
   db = getFirestore(app);
+  auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+  getRedirectResult(auth).catch(() => {});
+}
+
+export const VAULT_ID = (import.meta.env.VITE_VAULT_ID || 'family').trim();
+const MOM_EMAIL = (import.meta.env.VITE_MOM_EMAIL || '').trim().toLowerCase();
+const DAD_EMAIL = (import.meta.env.VITE_DAD_EMAIL || '').trim().toLowerCase();
+
+export type ParentRole = 'Mom' | 'Dad';
+
+export function getParentRoleForEmail(
+  email: string | null | undefined
+): ParentRole | null {
+  const normalized = email?.trim().toLowerCase();
+  if (!normalized) return null;
+  if (MOM_EMAIL && normalized === MOM_EMAIL) return 'Mom';
+  if (DAD_EMAIL && normalized === DAD_EMAIL) return 'Dad';
+  return null;
+}
+
+export function subscribeAuth(onChange: (user: User | null) => void): () => void {
+  if (!auth) {
+    onChange(null);
+    return () => {};
+  }
+  return onAuthStateChanged(auth, onChange);
+}
+
+export async function signInWithGoogle(): Promise<void> {
+  if (!auth) {
+    throw new Error('Firebase Auth is not configured.');
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code === 'auth/popup-blocked') {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function signOutUser(): Promise<void> {
+  if (auth) {
+    await signOut(auth);
+  }
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -37,39 +102,6 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   currency: '$',
   highestLevelReached: 1,
 };
-
-const SAVED_VAULT_KEY = 'treasure_piggy_saved_vault';
-
-export function saveLastUnlockedVaultId(vaultId: string): void {
-  try {
-    localStorage.setItem(SAVED_VAULT_KEY, vaultId);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function clearLastUnlockedVaultId(): void {
-  try {
-    localStorage.removeItem(SAVED_VAULT_KEY);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function getVaultIdFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const params = new URLSearchParams(window.location.search);
-  const fromUrl = params.get('vault')?.trim();
-  if (fromUrl) return fromUrl;
-  if (!isFirebaseConfigured) return 'local-preview';
-  try {
-    const saved = localStorage.getItem(SAVED_VAULT_KEY)?.trim();
-    if (saved) return saved;
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-}
 
 function localKey(vaultId: string) {
   return `treasure_piggy_vault_${vaultId}`;

@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, Cloud, HardDrive } from 'lucide-react';
+import { X, Copy, Check, Cloud, HardDrive, LogOut } from 'lucide-react';
 import type { VaultSettings } from '../types';
+import type { ParentRole } from '../firebase';
 
 interface SettingsModalProps {
   settings: VaultSettings;
   isCloudSynced: boolean;
-  vaultId: string;
+  parentRole: ParentRole;
+  userEmail?: string | null;
+  onSignOut?: () => void;
   onSave: (updates: Partial<VaultSettings>) => void;
   onClose: () => void;
 }
@@ -15,7 +18,9 @@ const CURRENCIES = ['$', '€', '£', '¥', 'A$', 'C$'];
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   isCloudSynced,
-  vaultId,
+  parentRole,
+  userEmail,
+  onSignOut,
   onSave,
   onClose,
 }) => {
@@ -24,9 +29,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const shareUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}?vault=${encodeURIComponent(vaultId)}`
-      : '';
+    typeof window !== 'undefined' ? window.location.origin : '';
 
   const handleCopy = async () => {
     try {
@@ -106,11 +109,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Family Share Link */}
+          {/* Family App Link */}
           <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Secret Family Link
+                Family App Link
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -131,7 +134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 mb-2">
-              Bookmark or share this exact URL with your husband so you both update the same piggy bank!
+              Only Mom and Dad&apos;s Google accounts can open and update this link!
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -150,6 +153,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </div>
           </div>
+
+          {isCloudSynced && userEmail && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-amber-50/70 border border-amber-200/70 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800/80">
+                  Signed in as
+                </p>
+                <p className="text-xs font-bold text-slate-800 truncate">
+                  {parentRole === 'Mom' ? '👩' : '👨'} {parentRole} · {userEmail}
+                </p>
+              </div>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-600 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </button>
+              )}
+            </div>
+          )}
 
           <button
             type="submit"

@@ -9,16 +9,20 @@ import {
   Sparkles,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import type { User } from 'firebase/auth';
 import {
   DEFAULT_SETTINGS,
+  VAULT_ID,
   addVaultTransaction,
-  clearLastUnlockedVaultId,
   deleteVaultTransaction,
-  getVaultIdFromUrl,
+  getParentRoleForEmail,
   isFirebaseConfigured,
-  saveLastUnlockedVaultId,
+  signInWithGoogle,
+  signOutUser,
+  subscribeAuth,
   subscribeVault,
   updateVaultSettings,
+  type ParentRole,
 } from './firebase';
 import { getLevelForBalance, type TreasureLevel } from './levels';
 import {
@@ -34,25 +38,18 @@ import { LevelUpModal } from './components/LevelUpModal';
 import { TransactionList } from './components/TransactionList';
 import { TreasureMapModal } from './components/TreasureMapModal';
 import { SettingsModal } from './components/SettingsModal';
-import { LockedScreen } from './components/LockedScreen';
+import { SignInScreen } from './components/SignInScreen';
 
 export function App() {
-  const vaultId = useMemo(() => getVaultIdFromUrl(), []);
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
+  const [user, setUser] = useState<User | null>(null);
 
   const [vault, setVault] = useState<VaultData>({
     settings: DEFAULT_SETTINGS,
     transactions: [],
   });
   const [loading, setLoading] = useState(true);
-  const [accessDenied, setAccessDenied] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [lastWho, setLastWho] = useState<string>(() => {
-    try {
-      return localStorage.getItem('treasure_piggy_who') || 'Mom';
-    } catch {
-      return 'Mom';
-    }
-  });
 
   // UI modal states
   const [txModalType, setTxModalType] = useState<TransactionType | null>(null);
@@ -64,30 +61,49 @@ export function App() {
   const [coinDropTrigger, setCoinDropTrigger] = useState(0);
   const [shakeTrigger, setShakeTrigger] = useState(0);
 
+  const parentRole: ParentRole | null = isFirebaseConfigured
+    ? getParentRoleForEmail(user?.email)
+    : 'Mom';
+
   useEffect(() => {
-    if (!vaultId) {
-      setLoading(false);
+    if (
+      typeof window !== 'undefined' &&
+      window.location.search.includes('vault=')
+    ) {
+      window.history.replaceState({}, '', '/');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    const unsub = subscribeAuth((nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (isFirebaseConfigured && (!authReady || !user || !parentRole)) {
+      if (authReady) {
+        setLoading(false);
+      }
       return;
     }
 
+    setLoading(true);
     const unsub = subscribeVault(
-      vaultId,
+      VAULT_ID,
       (data) => {
-        if (isFirebaseConfigured) {
-          saveLastUnlockedVaultId(vaultId);
-        }
-        setAccessDenied(false);
         setVault(data);
         setLoading(false);
       },
       () => {
-        clearLastUnlockedVaultId();
-        setAccessDenied(true);
         setLoading(false);
       }
     );
     return unsub;
-  }, [vaultId]);
+  }, [authReady, user, parentRole]);
 
   const { balance, totalEarned, totalSpent } = useMemo(() => {
     let earned = 0;
@@ -110,14 +126,6 @@ export function App() {
     emoji: string;
     by: string;
   }) => {
-    if (!vaultId) return;
-    setLastWho(input.by);
-    try {
-      localStorage.setItem('treasure_piggy_who', input.by);
-    } catch {
-      // ignore
-    }
-
     const oldLevel = getLevelForBalance(balance).current;
     const nextBalance =
       input.type === 'earn'
@@ -125,7 +133,7 @@ export function App() {
         : Math.max(0, Math.round((balance - input.amount) * 100) / 100);
     const newLevel = getLevelForBalance(nextBalance).current;
 
-    const localResult = await addVaultTransaction(vaultId, {
+    const localResult = await addVaultTransaction(VAULT_ID, {
       ...input,
       createdAt: Date.now(),
     });
@@ -140,7 +148,7 @@ export function App() {
         playLevelUpFanfare(muted);
         setLevelUpModal(newLevel);
         if (newLevel.level > (vault.settings.highestLevelReached || 1)) {
-          const updated = await updateVaultSettings(vaultId, {
+          const updated = await updateVaultSettings(VAULT_ID, {
             highestLevelReached: newLevel.level,
           });
           if (updated) setVault(updated);
@@ -162,20 +170,37 @@ export function App() {
   };
 
   const handleDeleteTransaction = async (id: string) => {
-    if (!vaultId) return;
-    const localResult = await deleteVaultTransaction(vaultId, id);
+    const localResult = await deleteVaultTransaction(VAULT_ID, id);
     if (localResult) {
       setVault(localResult);
     }
   };
 
   const handleSaveSettings = async (updates: Partial<VaultSettings>) => {
-    if (!vaultId) return;
-    const localResult = await updateVaultSettings(vaultId, updates);
+    const localResult = await updateVaultSettings(VAULT_ID, updates);
     if (localResult) {
       setVault(localResult);
     }
   };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-amber-700">
+        <div className="text-5xl animate-bounce">🐷</div>
+        <p className="font-display text-lg font-bold">Opening Treasure Piggy...</p>
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && (!user || !parentRole)) {
+    return (
+      <SignInScreen
+        unauthorizedEmail={user?.email ?? null}
+        onSignIn={signInWithGoogle}
+        onSignOut={signOutUser}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -186,9 +211,7 @@ export function App() {
     );
   }
 
-  if (!vaultId || accessDenied) {
-    return <LockedScreen invalidAttempt={Boolean(vaultId && accessDenied)} />;
-  }
+  const activeRole: ParentRole = parentRole ?? 'Mom';
 
   const { kidName, currency } = vault.settings;
 
@@ -222,6 +245,10 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-2xl bg-white/90 px-3 py-2 text-xs font-extrabold text-amber-900 shadow-sm border border-amber-200/80">
+              <span>{activeRole === 'Mom' ? '👩' : '👨'}</span>
+              <span>{activeRole}</span>
+            </span>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
@@ -319,7 +346,7 @@ export function App() {
           type={txModalType}
           currency={currency}
           currentBalance={balance}
-          defaultWho={lastWho}
+          parentRole={activeRole}
           onClose={() => setTxModalType(null)}
           onSubmit={handleAddTransaction}
         />
@@ -345,7 +372,12 @@ export function App() {
         <SettingsModal
           settings={vault.settings}
           isCloudSynced={isFirebaseConfigured}
-          vaultId={vaultId}
+          parentRole={activeRole}
+          userEmail={user?.email}
+          onSignOut={async () => {
+            setShowSettings(false);
+            await signOutUser();
+          }}
           onSave={handleSaveSettings}
           onClose={() => setShowSettings(false)}
         />

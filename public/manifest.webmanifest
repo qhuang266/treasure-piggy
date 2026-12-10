@@ -1,6 +1,7 @@
 {
   "name": "Piggy Bank",
   "short_name": "Piggy Bank",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#fef3c7",
   "theme_color": "#fef3c7",

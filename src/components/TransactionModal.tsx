@@ -3,15 +3,15 @@ import { X, PlusCircle, ShoppingBag } from 'lucide-react';
 import {
   EARN_PRESETS,
   SPEND_PRESETS,
-  WHO_OPTIONS,
   type TransactionType,
 } from '../types';
+import type { ParentRole } from '../firebase';
 
 interface TransactionModalProps {
   type: TransactionType;
   currency: string;
   currentBalance: number;
-  defaultWho: string;
+  parentRole: ParentRole;
   onClose: () => void;
   onSubmit: (data: {
     type: TransactionType;
@@ -28,7 +28,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   type,
   currency,
   currentBalance,
-  defaultWho,
+  parentRole,
   onClose,
   onSubmit,
 }) => {
@@ -39,7 +39,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [amountStr, setAmountStr] = useState(String(presets[0].defaultAmount));
   const [title, setTitle] = useState(presets[0].label);
   const [emoji, setEmoji] = useState(presets[0].emoji);
-  const [by, setBy] = useState(defaultWho || 'Mom');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -73,7 +72,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         amount: rounded,
         title: title.trim() || (isEarn ? 'Saved Money' : 'Bought Something'),
         emoji: emoji || (isEarn ? '🪙' : '🛍️'),
-        by,
+        by: parentRole,
       });
       onClose();
     } catch {
@@ -216,28 +215,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             />
           </div>
 
-          {/* Who updated it */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              Updated by
-            </label>
-            <div className="flex gap-2">
-              {WHO_OPTIONS.map((w) => (
-                <button
-                  key={w.label}
-                  type="button"
-                  onClick={() => setBy(w.label)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl border-2 py-2 text-sm font-bold transition cursor-pointer ${
-                    by === w.label
-                      ? 'border-amber-400 bg-amber-50 text-amber-900'
-                      : 'border-slate-100 bg-slate-50 text-slate-600 hover:border-slate-200'
-                  }`}
-                >
-                  <span>{w.emoji}</span>
-                  <span>{w.label}</span>
-                </button>
-              ))}
-            </div>
+          {/* Auto-tagged parent badge */}
+          <div className="flex items-center justify-between rounded-xl bg-amber-50/80 border border-amber-200/70 px-3.5 py-2.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800/80">
+              Recorded by
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-amber-950">
+              <span>{parentRole === 'Mom' ? '👩' : '👨'}</span>
+              <span>{parentRole}</span>
+            </span>
           </div>
 
           {error && (
